@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solar Forecast Viewer — steefware</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <meta
+      name="description"
+      content="Simple forecast.solar viewer for a fixed multi-string PV setup. Fetches today's hourly forecast and draws a lightweight SVG chart in the browser."
+    />
+  </head>
+
+  <body class="bg-white text-black antialiased">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <header class="flex flex-wrap items-center justify-between gap-3 py-6">
+        <a
+          href="#"
+          class="inline-flex items-center gap-2 rounded-xl border-2 border-black px-3 py-2 text-sm font-black tracking-tight shadow-[4px_4px_0_0_#000] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:translate-x-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+          aria-label="steefware home"
+        >
+          <span class="inline-block h-2 w-2 rounded-full bg-fuchsia-500"></span>
+          steefware.com
+        </a>
+
+        <nav class="flex items-center gap-3 text-sm font-semibold">
+          <a
+            href="#tool"
+            class="rounded-lg px-2 py-1 underline underline-offset-4 decoration-2 decoration-black/30 transition-colors duration-150 hover:decoration-black focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+            >app</a
+          >
+          <a
+            href="#about"
+            class="rounded-lg px-2 py-1 underline underline-offset-4 decoration-2 decoration-black/30 transition-colors duration-150 hover:decoration-black focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+            >about</a
+          >
+        </nav>
+      </header>
+
+      <main class="pb-14 pt-2">
+        <section class="relative">
+          <div class="rounded-3xl border-2 border-black p-6 shadow-[8px_8px_0_0_#000] sm:p-10">
+            <h1 class="text-balance text-4xl font-black tracking-tight sm:text-6xl">
+              Solar Forecast Viewer
+            </h1>
+
+            <div class="mt-6 space-y-2 text-base font-semibold sm:text-xl">
+              <p>
+                Minimal viewer for <span class="font-black">forecast.solar</span>.
+              </p>
+              <p>
+                Shows <span class="font-black">today's hourly watts</span>,
+                <span class="font-black">day totals</span>, and
+                <span class="font-black">energy still left today</span>.
+              </p>
+              <p class="text-sm sm:text-base">
+                No chart libraries. No date helpers. Just
+                <span class="font-mono">fetch()</span>, simple parsing, and an inline SVG chart.
+              </p>
+            </div>
+
+            <div
+              class="pointer-events-none absolute -right-2 -top-2 hidden h-10 w-10 rotate-6 rounded-2xl border-2 border-black bg-amber-300 shadow-[4px_4px_0_0_#000] sm:block"
+              aria-hidden="true"
+            ></div>
+          </div>
+        </section>
+
+        <section id="tool" class="mt-12">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <h2 class="text-sm font-black uppercase tracking-widest">Tool</h2>
+            <div id="lastRun" class="text-xs font-semibold text-black/60"></div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div
+              class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]"
+              aria-label="Inputs"
+            >
+              <div class="flex items-start justify-between gap-4">
+                <h3 class="text-xl font-black tracking-tight">Inputs</h3>
+                <span
+                  class="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_#000]"
+                  title="Minimal mode"
+                >
+                  simple mode
+                </span>
+              </div>
+
+              <div class="mt-5 space-y-4">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label for="latitude" class="block text-xs font-black uppercase tracking-widest">
+                      Latitude
+                    </label>
+                    <input
+                      id="latitude"
+                      type="number"
+                      inputmode="decimal"
+                      step="0.0001"
+                      placeholder="e.g. 50.9947"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/60">Location used for all strings.</p>
+                  </div>
+
+                  <div>
+                    <label for="longitude" class="block text-xs font-black uppercase tracking-widest">
+                      Longitude
+                    </label>
+                    <input
+                      id="longitude"
+                      type="number"
+                      inputmode="decimal"
+                      step="0.0001"
+                      placeholder="e.g. 5.5330"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/60">Use decimal degrees.</p>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="apiKey" class="block text-xs font-black uppercase tracking-widest">
+                    API key (optional)
+                  </label>
+                  <input
+                    id="apiKey"
+                    type="password"
+                    placeholder="Leave empty if you don't use a key"
+                    class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                  />
+                  <p class="mt-1 text-xs font-semibold text-black/60">Added as <span class="font-mono">?apikey=...</span> when filled.</p>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between gap-3">
+                    <label class="block text-xs font-black uppercase tracking-widest">
+                      PV strings
+                    </label>
+                    <span class="text-xs font-semibold text-black/60">Tilt is fixed at 45° for all rows.</span>
+                  </div>
+
+                  <div class="mt-3 space-y-3">
+                    <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                      <div class="flex items-start justify-between gap-4">
+                        <div>
+                          <div class="text-sm font-black tracking-tight">C1 · String 1</div>
+                          <div class="mt-1 text-xs font-semibold text-black/60">Compass azimuth, north is up.</div>
+                        </div>
+                        <div id="arrow1" class="shrink-0"></div>
+                      </div>
+                      <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div>
+                          <label for="wp1" class="block text-xs font-black uppercase tracking-widest">Wp</label>
+                          <input id="wp1" type="number" value="4500" step="1" class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]" />
+                        </div>
+                        <div>
+                          <label for="az1" class="block text-xs font-black uppercase tracking-widest">Azimuth (°)</label>
+                          <input id="az1" type="number" value="130" step="1" class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]" />
+                        </div>
+                      </div>
+                      <div class="mt-3 text-xs font-semibold text-black/70">API azimuth: <span id="apiAz1" class="font-mono font-black">-50</span></div>
+                    </div>
+
+                    <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                      <div class="flex items-start justify-between gap-4">
+                        <div>
+                          <div class="text-sm font-black tracking-tight">C1 · String 2</div>
+                          <div class="mt-1 text-xs font-semibold text-black/60">Compass azimuth, north is up.</div>
+                        </div>
+                        <div id="arrow2" class="shrink-0"></div>
+                      </div>
+                      <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div>
+                          <label for="wp2" class="block text-xs font-black uppercase tracking-widest">Wp</label>
+                          <input id="wp2" type="number" value="4500" step="1" class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]" />
+                        </div>
+                        <div>
+                          <label for="az2" class="block text-xs font-black uppercase tracking-widest">Azimuth (°)</label>
+                          <input id="az2" type="number" value="310" step="1" class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]" />
+                        </div>
+                      </div>
+                      <div class="mt-3 text-xs font-semibold text-black/70">API azimuth: <span id="apiAz2" class="font-mono font-black">130</span></div>
+                    </div>
+
+                    <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                      <div class="flex items-start justify-between gap-4">
+                        <div>
+                          <div class="text-sm font-black tracking-tight">C2 · String 1</div>
+                          <div class="mt-1 text-xs font-semibold text-black/60">Compass azimuth, north is up.</div>
+                        </div>
+                        <div id="arrow3" class="shrink-0"></div>
+                      </div>
+                      <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div>
+                          <label for="wp3" class="block text-xs font-black uppercase tracking-widest">Wp</label>
+                          <input id="wp3" type="number" value="3000" step="1" class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]" />
+                        </div>
+                        <div>
+                          <label for="az3" class="block text-xs font-black uppercase tracking-widest">Azimuth (°)</label>
+                          <input id="az3" type="number" value="50" step="1" class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000]" />
+                        </div>
+                      </div>
+                      <div class="mt-3 text-xs font-semibold text-black/70">API azimuth: <span id="apiAz3" class="font-mono font-black">-130</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">Status</div>
+                  <div id="statusOut" class="mt-1 font-black tracking-tight text-lg">Ready</div>
+                  <div class="mt-1 text-xs font-semibold text-black/60">Fetch the forecast to populate results.</div>
+                </div>
+
+                <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">API time</div>
+                  <div id="todayOut" class="mt-1 font-black tracking-tight text-lg">—</div>
+                  <div class="mt-1 text-xs font-semibold text-black/60">Taken from the API response, not your browser clock.</div>
+                </div>
+              </div>
+
+              <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+                <button
+                  id="fetchBtn"
+                  class="inline-flex items-center justify-center rounded-xl border-2 border-black bg-black px-4 py-3 text-sm font-black text-white shadow-[4px_4px_0_0_#000] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:translate-x-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                  type="button"
+                >
+                  Fetch forecast
+                </button>
+
+                <button
+                  id="resetBtn"
+                  class="inline-flex items-center justify-center rounded-xl border-2 border-black bg-white px-4 py-3 text-sm font-black shadow-[4px_4px_0_0_#000] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:translate-x-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                  type="button"
+                >
+                  Reset example
+                </button>
+              </div>
+
+              <div
+                id="bindingError"
+                class="mt-5 hidden rounded-2xl border-2 border-black bg-amber-300 p-4 text-sm font-black shadow-[4px_4px_0_0_#000]"
+              >
+                Binding error: missing required DOM element(s). Check console.
+              </div>
+
+              <details class="mt-5">
+                <summary class="cursor-pointer text-sm font-black">JSON</summary>
+                <pre id="debugOut" class="mt-3 overflow-auto rounded-2xl border-2 border-black bg-black p-4 text-xs font-semibold text-white shadow-[4px_4px_0_0_#000]"></pre>
+              </details>
+            </div>
+
+            <div
+              class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]"
+              aria-label="Results"
+            >
+              <div class="flex items-start justify-between gap-4">
+                <h3 class="text-xl font-black tracking-tight">Results</h3>
+                <span
+                  class="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_#000]"
+                  id="systemBadge"
+                >
+                  forecast.solar
+                </span>
+              </div>
+
+              <div class="mt-5 rounded-2xl border-2 border-black p-5 shadow-[6px_6px_0_0_#000] sm:p-6">
+                <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                  <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                    <div class="text-xs font-black uppercase tracking-widest text-black/70">Today total</div>
+                    <div id="todayTotalOut" class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">—</div>
+                    <div class="mt-1 text-xs font-semibold text-black/60">Forecast for the full day.</div>
+                  </div>
+
+                  <div class="rounded-2xl border-2 border-black bg-amber-100 p-4 shadow-[4px_4px_0_0_#000]">
+                    <div class="text-xs font-black uppercase tracking-widest text-black/70">Remaining today</div>
+                    <div id="remainingOut" class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">—</div>
+                    <div class="mt-1 text-xs font-semibold text-black/60">Energy still forecast from now to sunset.</div>
+                  </div>
+
+                  <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                    <div class="text-xs font-black uppercase tracking-widest text-black/70">Tomorrow total</div>
+                    <div id="tomorrowTotalOut" class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">—</div>
+                    <div class="mt-1 text-xs font-semibold text-black/60">Next day total if present.</div>
+                  </div>
+
+                  <div class="rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                    <div class="text-xs font-black uppercase tracking-widest text-black/70">Rate limit</div>
+                    <div id="rateOut" class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">—</div>
+                    <div class="mt-1 text-xs font-semibold text-black/60">Remaining calls from the API response.</div>
+                  </div>
+                </div>
+
+                <div class="mt-5 rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div class="text-xs font-black uppercase tracking-widest text-black/70">Today hourly watts</div>
+                      <div id="chartMeta" class="mt-1 text-sm font-semibold text-black/60">Fetch data to draw the chart.</div>
+                    </div>
+                    <div id="legend" class="flex flex-wrap gap-2 text-xs font-black"></div>
+                  </div>
+                  <div id="chartWrap" class="mt-4 h-72 overflow-x-auto overflow-y-hidden rounded-2xl border-2 border-black bg-stone-50 sm:h-80"></div>
+                </div>
+
+                <div class="mt-5 rounded-2xl border-2 border-black p-4 shadow-[4px_4px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">Hourly table</div>
+                  <div id="tableWrap" class="mt-3 overflow-auto"></div>
+                </div>
+
+                <div class="mt-6 h-2 w-16 rounded-full bg-fuchsia-500"></div>
+                <p class="mt-3 text-xs font-semibold text-black/60">
+                  One network call per string. No chart library. All charting is inline SVG.
+                </p>
+              </div>
+            </div>
+
+            <div id="about" class="md:col-span-2">
+              <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                <div class="flex items-start justify-between gap-4">
+                  <h3 class="text-xl font-black tracking-tight">About</h3>
+                  <span
+                    class="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_#000]"
+                    title="Version scope"
+                  >
+                    lightweight
+                  </span>
+                </div>
+
+                <div class="mt-5 space-y-3 text-sm font-semibold text-black/75">
+                  <p>
+                    The chart uses <span class="font-mono">result.watts</span> grouped by hour.
+                  </p>
+                  <p>
+                    <span class="font-black">Remaining today</span> is estimated from
+                    <span class="font-mono">result.watt_hours</span> using the API's own current time.
+                  </p>
+                  <p>
+                    Each azimuth card shows the panel direction relative to north.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        const el = (id) => document.getElementById(id);
+
+        const requiredIds = [
+          "latitude", "longitude", "apiKey",
+          "wp1", "az1", "wp2", "az2", "wp3", "az3",
+          "apiAz1", "apiAz2", "apiAz3",
+          "arrow1", "arrow2", "arrow3",
+          "fetchBtn", "resetBtn", "bindingError",
+          "statusOut", "todayOut", "todayTotalOut", "remainingOut", "tomorrowTotalOut", "rateOut",
+          "chartWrap", "chartMeta", "legend", "tableWrap", "debugOut",
+          "lastRun"
+        ];
+
+        const missing = requiredIds.filter((id) => !el(id));
+        if (missing.length) {
+          console.error("Binding error. Missing elements:", missing);
+          const box = el("bindingError");
+          if (box) box.classList.remove("hidden");
+          return;
+        }
+
+        const latitude = el("latitude");
+        const longitude = el("longitude");
+        const apiKey = el("apiKey");
+        const wp1 = el("wp1");
+        const az1 = el("az1");
+        const wp2 = el("wp2");
+        const az2 = el("az2");
+        const wp3 = el("wp3");
+        const az3 = el("az3");
+        const apiAz1 = el("apiAz1");
+        const apiAz2 = el("apiAz2");
+        const apiAz3 = el("apiAz3");
+        const arrow1 = el("arrow1");
+        const arrow2 = el("arrow2");
+        const arrow3 = el("arrow3");
+        const fetchBtn = el("fetchBtn");
+        const resetBtn = el("resetBtn");
+        const statusOut = el("statusOut");
+        const todayOut = el("todayOut");
+        const todayTotalOut = el("todayTotalOut");
+        const remainingOut = el("remainingOut");
+        const tomorrowTotalOut = el("tomorrowTotalOut");
+        const rateOut = el("rateOut");
+        const chartWrap = el("chartWrap");
+        const chartMeta = el("chartMeta");
+        const legend = el("legend");
+        const tableWrap = el("tableWrap");
+        const debugOut = el("debugOut");
+        const lastRun = el("lastRun");
+
+        const COLORS = ["#d946ef", "#06b6d4", "#f59e0b", "#111827"];
+
+        function num(v) {
+          const n = Number(v);
+          return Number.isFinite(n) ? n : NaN;
+        }
+
+        function fmt(n, digits) {
+          return Number.isFinite(n)
+            ? n.toLocaleString("en-US", {
+                minimumFractionDigits: digits,
+                maximumFractionDigits: digits
+              })
+            : "—";
+        }
+
+        function fmtSmart(n) {
+          if (!Number.isFinite(n)) return "—";
+          return n.toLocaleString("en-US", {
+            maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 1
+          });
+        }
+
+        function compassToApiAzimuth(compassDeg) {
+          const a = ((Number(compassDeg) % 360) + 360) % 360;
+          let fs = a - 180;
+          if (fs > 180) fs -= 360;
+          if (fs < -180) fs += 360;
+          return fs;
+        }
+
+        function compassLabel(deg) {
+          const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+          const norm = ((Number(deg) % 360) + 360) % 360;
+          const idx = Math.round(norm / 45) % 8;
+          return dirs[idx];
+        }
+
+        function makeCompassSvg(deg) {
+          const norm = ((Number(deg) % 360) + 360) % 360;
+          return '' +
+            '<div class="flex flex-col items-center gap-1">' +
+              '<svg viewBox="0 0 44 44" class="h-12 w-12" aria-label="Azimuth direction">' +
+                '<circle cx="22" cy="22" r="18" fill="#fff" stroke="#000" stroke-width="2" />' +
+                '<text x="22" y="10" text-anchor="middle" font-size="8" font-weight="900" fill="#000">N</text>' +
+                '<line x1="22" y1="22" x2="22" y2="8" stroke="#d1d5db" stroke-width="2" />' +
+                '<g transform="rotate(' + norm + ' 22 22)">' +
+                  '<line x1="22" y1="22" x2="22" y2="10" stroke="#000" stroke-width="3" stroke-linecap="round" />' +
+                  '<polygon points="22,6 18,13 26,13" fill="#f59e0b" stroke="#000" stroke-width="1.5" />' +
+                '</g>' +
+                '<circle cx="22" cy="22" r="2.5" fill="#000" />' +
+              '</svg>' +
+              '<div class="text-[10px] font-black tracking-wide">' + compassLabel(norm) + '</div>' +
+            '</div>';
+        }
+
+        function updateAzimuthVisuals() {
+          const azimuths = [num(az1.value), num(az2.value), num(az3.value)];
+          const apiNodes = [apiAz1, apiAz2, apiAz3];
+          const arrowNodes = [arrow1, arrow2, arrow3];
+
+          azimuths.forEach((az, idx) => {
+            apiNodes[idx].textContent = String(compassToApiAzimuth(az));
+            arrowNodes[idx].innerHTML = makeCompassSvg(az);
+          });
+        }
+
+        function getPlanes() {
+          return [
+            { name: "C1 · String 1", wp: num(wp1.value), azimuth: num(az1.value) },
+            { name: "C1 · String 2", wp: num(wp2.value), azimuth: num(az2.value) },
+            { name: "C2 · String 1", wp: num(wp3.value), azimuth: num(az3.value) }
+          ];
+        }
+
+        function setStatus(text) {
+          statusOut.textContent = text;
+        }
+
+        function setExample() {
+          latitude.value = "50.99470";
+          longitude.value = "5.53296";
+          apiKey.value = "";
+          wp1.value = "4500";
+          az1.value = "130";
+          wp2.value = "4500";
+          az2.value = "310";
+          wp3.value = "3000";
+          az3.value = "50";
+          updateAzimuthVisuals();
+          todayOut.textContent = "—";
+          todayTotalOut.textContent = "—";
+          remainingOut.textContent = "—";
+          tomorrowTotalOut.textContent = "—";
+          rateOut.textContent = "—";
+          chartMeta.textContent = "Fetch data to draw the chart.";
+          chartWrap.innerHTML = "";
+          tableWrap.innerHTML = "";
+          legend.innerHTML = "";
+          debugOut.textContent = "";
+          setStatus("Ready");
+          lastRun.textContent = "";
+        }
+
+        function buildUrl(lat, lon, wp, azimuthCompass, key) {
+          const apiAz = compassToApiAzimuth(azimuthCompass);
+          const kwp = wp / 1000;
+          let url = "https://api.forecast.solar/estimate/" +
+            encodeURIComponent(lat) + "/" +
+            encodeURIComponent(lon) + "/45/" +
+            encodeURIComponent(apiAz) + "/" +
+            encodeURIComponent(kwp);
+
+          if (key) {
+            url += "?apikey=" + encodeURIComponent(key);
+          }
+          return url;
+        }
+
+        function groupTodayHourly(wattsMap, todayKey) {
+          const byHour = {};
+
+          Object.entries(wattsMap || {}).forEach(([stamp, value]) => {
+            if (!stamp.startsWith(todayKey + " ")) return;
+            const hour = stamp.slice(11, 13) + ":00";
+            const watts = Number(value);
+            if (!Number.isFinite(watts)) return;
+            byHour[hour] = Math.max(byHour[hour] || 0, watts);
+          });
+
+          return byHour;
+        }
+
+        function mergeHours(seriesList) {
+          const allHours = new Set();
+          seriesList.forEach((s) => Object.keys(s.hours).forEach((h) => allHours.add(h)));
+          const labels = Array.from(allHours).sort();
+
+          const series = seriesList.map((s) => ({
+            name: s.name,
+            values: labels.map((h) => Number(s.hours[h] || 0))
+          }));
+
+          const total = labels.map((_, idx) => series.reduce((sum, s) => sum + s.values[idx], 0));
+          return { labels, series, total };
+        }
+
+        function sumDayTotals(responses, dayKey) {
+          let total = 0;
+          let found = false;
+          responses.forEach((r) => {
+            const v = Number(r && r.result && r.result.watt_hours_day && r.result.watt_hours_day[dayKey]);
+            if (Number.isFinite(v)) {
+              total += v;
+              found = true;
+            }
+          });
+          return found ? total : NaN;
+        }
+
+        function timeToSeconds(hms) {
+          const parts = String(hms || "00:00:00").split(":").map(Number);
+          const h = parts[0] || 0;
+          const m = parts[1] || 0;
+          const s = parts[2] || 0;
+          return h * 3600 + m * 60 + s;
+        }
+
+        function cumulativeAtNow(cumulativeMap, todayKey, apiNowIso) {
+          const nowHms = typeof apiNowIso === "string" ? apiNowIso.slice(11, 19) : "00:00:00";
+          const nowSec = timeToSeconds(nowHms);
+
+          const entries = Object.entries(cumulativeMap || {})
+            .filter(([stamp, value]) => stamp.startsWith(todayKey + " ") && Number.isFinite(Number(value)))
+            .map(([stamp, value]) => ({ sec: timeToSeconds(stamp.slice(11, 19)), value: Number(value) }))
+            .sort((a, b) => a.sec - b.sec);
+
+          if (!entries.length) return NaN;
+          if (nowSec <= entries[0].sec) return 0;
+          if (nowSec >= entries[entries.length - 1].sec) return entries[entries.length - 1].value;
+
+          for (let i = 0; i < entries.length; i += 1) {
+            if (nowSec === entries[i].sec) return entries[i].value;
+          }
+
+          for (let i = 0; i < entries.length - 1; i += 1) {
+            const a = entries[i];
+            const b = entries[i + 1];
+            if (nowSec > a.sec && nowSec < b.sec) {
+              const ratio = (nowSec - a.sec) / (b.sec - a.sec);
+              return a.value + (b.value - a.value) * ratio;
+            }
+          }
+
+          return entries[entries.length - 1].value;
+        }
+
+        function sumRemainingToday(responses, todayKey, apiNowIso) {
+          let totalDay = 0;
+          let totalSoFar = 0;
+          let found = false;
+
+          responses.forEach((r) => {
+            const dayWh = Number(r && r.result && r.result.watt_hours_day && r.result.watt_hours_day[todayKey]);
+            const soFarWh = cumulativeAtNow(r && r.result && r.result.watt_hours, todayKey, apiNowIso);
+            if (Number.isFinite(dayWh) && Number.isFinite(soFarWh)) {
+              totalDay += dayWh;
+              totalSoFar += soFarWh;
+              found = true;
+            }
+          });
+
+          return found ? Math.max(0, totalDay - totalSoFar) : NaN;
+        }
+
+        function makeLegend(items) {
+          legend.innerHTML = "";
+          items.forEach((item) => {
+            const chip = document.createElement("div");
+            chip.className = "inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1 shadow-[3px_3px_0_0_#000]";
+            chip.innerHTML = '<span class="inline-block h-3 w-3 rounded-full" style="background:' + item.color + '"></span>' +
+              '<span>' + item.label + '</span>';
+            legend.appendChild(chip);
+          });
+        }
+
+        function drawChart(labels, datasets) {
+          if (!labels.length || !datasets.length) {
+            chartWrap.innerHTML = '<div class="flex h-full items-center justify-center p-6 text-center text-sm font-black text-black/60">No hourly data found for today.</div>';
+            return;
+          }
+
+          const width = Math.max(680, labels.length * 72 + 140);
+          const height = 300;
+          const pad = { top: 18, right: 18, bottom: 42, left: 52 };
+          const innerW = width - pad.left - pad.right;
+          const innerH = height - pad.top - pad.bottom;
+          const maxY = Math.max(1, ...datasets.flatMap((d) => d.values));
+          const yTop = Math.ceil(maxY / 250) * 250;
+          const ticks = 5;
+
+          function x(i) {
+            return pad.left + (labels.length === 1 ? innerW / 2 : (i * innerW) / (labels.length - 1));
+          }
+
+          function y(v) {
+            return pad.top + innerH - (v / yTop) * innerH;
+          }
+
+          let svg = "";
+          svg += '<svg viewBox="0 0 ' + width + ' ' + height + '" class="h-full w-full" role="img" aria-label="Hourly solar forecast chart">';
+          svg += '<rect x="0" y="0" width="' + width + '" height="' + height + '" fill="#fafaf9" />';
+
+          for (let i = 0; i <= ticks; i += 1) {
+            const value = (yTop / ticks) * i;
+            const yy = y(value);
+            svg += '<line x1="' + pad.left + '" y1="' + yy + '" x2="' + (width - pad.right) + '" y2="' + yy + '" stroke="#d6d3d1" stroke-width="1" />';
+            svg += '<text x="' + (pad.left - 8) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" font-weight="700" fill="#57534e">' + Math.round(value) + '</text>';
+          }
+
+          labels.forEach((label, i) => {
+            const xx = x(i);
+            svg += '<line x1="' + xx + '" y1="' + pad.top + '" x2="' + xx + '" y2="' + (height - pad.bottom) + '" stroke="#ece7e5" stroke-width="1" />';
+            svg += '<text x="' + xx + '" y="' + (height - 14) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#57534e">' + label + '</text>';
+          });
+
+          svg += '<line x1="' + pad.left + '" y1="' + (height - pad.bottom) + '" x2="' + (width - pad.right) + '" y2="' + (height - pad.bottom) + '" stroke="#000" stroke-width="2" />';
+          svg += '<line x1="' + pad.left + '" y1="' + pad.top + '" x2="' + pad.left + '" y2="' + (height - pad.bottom) + '" stroke="#000" stroke-width="2" />';
+
+          datasets.forEach((set) => {
+            const points = set.values.map((v, i) => x(i) + ',' + y(v)).join(' ');
+            svg += '<polyline fill="none" stroke="' + set.color + '" stroke-width="3" points="' + points + '" />';
+            set.values.forEach((v, i) => {
+              svg += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="' + set.color + '" />';
+            });
+          });
+
+          svg += '</svg>';
+          chartWrap.innerHTML = '<div style="width:' + width + 'px;height:100%">' + svg + '</div>';
+        }
+
+        function renderTable(labels, datasets) {
+          if (!labels.length) {
+            tableWrap.innerHTML = '<div class="text-sm font-semibold text-black/60">No hourly rows to show.</div>';
+            return;
+          }
+
+          let html = '<table class="min-w-full border-collapse text-xs sm:text-sm">';
+          html += '<thead><tr class="bg-black text-white">';
+          html += '<th class="border-b-2 border-black px-2 py-2 text-left font-black sticky left-0 bg-black">Hour</th>';
+          datasets.forEach((set) => {
+            html += '<th class="border-b-2 border-black px-2 py-2 text-right font-black">' + set.label + '</th>';
+          });
+          html += '</tr></thead><tbody>';
+
+          labels.forEach((label, rowIndex) => {
+            html += '<tr>';
+            html += '<td class="border-b border-black bg-white px-2 py-2 font-black sticky left-0">' + label + '</td>';
+            datasets.forEach((set) => {
+              html += '<td class="border-b border-black px-2 py-2 text-right font-semibold">' + fmtSmart(set.values[rowIndex]) + '</td>';
+            });
+            html += '</tr>';
+          });
+
+          html += '</tbody></table>';
+          tableWrap.innerHTML = html;
+        }
+
+        async function fetchForecast() {
+          updateAzimuthVisuals();
+
+          const lat = num(latitude.value);
+          const lon = num(longitude.value);
+          const key = apiKey.value.trim();
+          const planes = getPlanes();
+
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            setStatus("Enter a valid latitude and longitude");
+            return;
+          }
+
+          if (planes.some((p) => !Number.isFinite(p.wp) || p.wp <= 0 || !Number.isFinite(p.azimuth))) {
+            setStatus("Check Wp and azimuth values");
+            return;
+          }
+
+          fetchBtn.disabled = true;
+          setStatus("Fetching 3 strings…");
+          debugOut.textContent = "";
+          chartWrap.innerHTML = '<div class="flex h-full items-center justify-center p-6 text-center text-sm font-black text-black/60">Loading…</div>';
+          tableWrap.innerHTML = "";
+          legend.innerHTML = "";
+
+          try {
+            const urls = planes.map((p) => buildUrl(lat, lon, p.wp, p.azimuth, key));
+            const responses = await Promise.all(
+              urls.map(async (url) => {
+                const res = await fetch(url, { headers: { Accept: "application/json" } });
+                if (!res.ok) {
+                  const text = await res.text().catch(() => "");
+                  throw new Error("HTTP " + res.status + " for " + url + "\n" + text.slice(0, 180));
+                }
+                return res.json();
+              })
+            );
+
+            debugOut.textContent = JSON.stringify(responses, null, 2);
+
+            const info = responses[0] && responses[0].message && responses[0].message.info ? responses[0].message.info : {};
+            const apiNowIso = typeof info.time === "string" ? info.time : "";
+            const todayKey = apiNowIso ? apiNowIso.slice(0, 10) : "";
+            const tomorrowKey = (() => {
+              const dayKeys = Object.keys((responses[0] && responses[0].result && responses[0].result.watt_hours_day) || {}).sort();
+              return dayKeys.find((d) => d !== todayKey) || "";
+            })();
+
+            if (!todayKey) {
+              throw new Error("The API response did not contain message.info.time.");
+            }
+
+            const seriesList = responses.map((json, idx) => ({
+              name: planes[idx].name,
+              hours: groupTodayHourly(json && json.result ? json.result.watts || {} : {}, todayKey)
+            }));
+
+            const merged = mergeHours(seriesList);
+            const datasets = [
+              { label: "Total", values: merged.total, color: COLORS[3] },
+              ...merged.series.map((s, idx) => ({ label: s.name, values: s.values, color: COLORS[idx] }))
+            ];
+
+            const todayWh = sumDayTotals(responses, todayKey);
+            const tomorrowWh = tomorrowKey ? sumDayTotals(responses, tomorrowKey) : NaN;
+            const remainingWh = sumRemainingToday(responses, todayKey, apiNowIso);
+            const remaining = responses[0] && responses[0].message && responses[0].message.ratelimit
+              ? responses[0].message.ratelimit.remaining
+              : undefined;
+
+            todayOut.textContent = apiNowIso ? apiNowIso.slice(0, 16).replace("T", " ") : todayKey;
+            todayTotalOut.textContent = Number.isFinite(todayWh) ? fmt(todayWh / 1000, 2) + " kWh" : "—";
+            remainingOut.textContent = Number.isFinite(remainingWh) ? fmt(remainingWh / 1000, 2) + " kWh" : "—";
+            tomorrowTotalOut.textContent = Number.isFinite(tomorrowWh) ? fmt(tomorrowWh / 1000, 2) + " kWh" : "—";
+            rateOut.textContent = Number.isFinite(Number(remaining)) ? String(remaining) : "—";
+            chartMeta.textContent = "Hourly watts grouped by hour from result.watts for " + todayKey + ".";
+            lastRun.textContent = "Last fetch: " + new Date().toLocaleString();
+            setStatus("Loaded successfully");
+
+            makeLegend(datasets.map((d) => ({ label: d.label, color: d.color })));
+            drawChart(merged.labels, datasets);
+            renderTable(merged.labels, datasets);
+          } catch (err) {
+            console.error(err);
+            setStatus("Fetch failed");
+            chartWrap.innerHTML = '<div class="flex h-full items-center justify-center p-6 text-center text-sm font-black text-red-700">' +
+              String(err.message || err).replace(/</g, "&lt;") +
+              '</div>';
+          } finally {
+            fetchBtn.disabled = false;
+          }
+        }
+
+        [az1, az2, az3].forEach((node) => {
+          node.addEventListener("input", updateAzimuthVisuals);
+          node.addEventListener("change", updateAzimuthVisuals);
+        });
+
+        fetchBtn.addEventListener("click", fetchForecast);
+        resetBtn.addEventListener("click", setExample);
+
+        setExample();
+      })();
+    </script>
+  </body>
+</html>
