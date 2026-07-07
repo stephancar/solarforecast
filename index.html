@@ -2,8 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Solar Forecast Viewer — steefware</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Solar Forecast" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Solar Forecast — steefware.com</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -11,13 +17,21 @@
       name="description"
       content="Simple forecast.solar viewer for a fixed multi-string PV setup. Fetches today's hourly forecast and draws a lightweight SVG chart in the browser."
     />
+    <style>
+      html, body { height: 100%; }
+      body {
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+                 env(safe-area-inset-bottom) env(safe-area-inset-left);
+        -webkit-tap-highlight-color: transparent;
+      }
+    </style>
   </head>
 
   <body class="bg-white text-black antialiased">
     <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
       <header class="flex flex-wrap items-center justify-between gap-3 py-6">
         <a
-          href="#"
+          href="https://steefware.com"
           class="inline-flex items-center gap-2 rounded-xl border-2 border-black px-3 py-2 text-sm font-black tracking-tight shadow-[4px_4px_0_0_#000] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:translate-x-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
           aria-label="steefware home"
         >
